@@ -1,0 +1,233 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String          @id @default(cuid())
+  email           String          @unique
+  username        String          @unique
+  passwordHash    String
+  role            String          @default("EMPLOYEE")
+  failedAttempts  Int             @default(0)
+  lockedUntil     DateTime?
+  rememberSession Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  employee        Employee?
+  auditLogs       AuditLog[]
+  reviews         Review[]        @relation("Reviewer")
+  assignedReviews Review[]        @relation("Assignee")
+  comments        ReviewComment[]
+  sessions        Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model Department {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  description String?
+  parentId    String?
+  parent      Department?  @relation("DepartmentTree", fields: [parentId], references: [id])
+  children    Department[] @relation("DepartmentTree")
+  employees   Employee[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?
+}
+
+model Employee {
+  id            String     @id @default(cuid())
+  userId        String?    @unique
+  user          User?      @relation(fields: [userId], references: [id])
+  firstName     String
+  lastName      String
+  photoUrl      String?
+  position      String
+  hireDate      DateTime
+  status        String     @default("ACTIVE")
+  departmentId  String
+  department    Department @relation(fields: [departmentId], references: [id])
+  managerId     String?
+  manager       Employee?  @relation("EmployeeManager", fields: [managerId], references: [id])
+  directReports Employee[] @relation("EmployeeManager")
+  reviews       Review[]
+  goals         Goal[]
+  kpis          KpiValue[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  deletedAt     DateTime?
+
+  @@index([departmentId, status])
+}
+
+model ReviewCycle {
+  id         String          @id @default(cuid())
+  name       String
+  type       String
+  startDate  DateTime
+  endDate    DateTime
+  dueDate    DateTime
+  templateId String?
+  template   ReviewTemplate? @relation(fields: [templateId], references: [id])
+  reviews    Review[]
+  goals      Goal[]
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  deletedAt  DateTime?
+}
+
+model ReviewTemplate {
+  id         String           @id @default(cuid())
+  name       String
+  department String?
+  position   String?
+  criteria   ReviewCriteria[]
+  cycles     ReviewCycle[]
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+}
+
+model ReviewCriteria {
+  id          String         @id @default(cuid())
+  templateId  String
+  template    ReviewTemplate @relation(fields: [templateId], references: [id])
+  name        String
+  description String?
+  weight      Float          @default(1)
+  sortOrder   Int            @default(0)
+  scores      ReviewScore[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model Review {
+  id             String          @id @default(cuid())
+  employeeId     String
+  employee       Employee        @relation(fields: [employeeId], references: [id])
+  cycleId        String
+  cycle          ReviewCycle     @relation(fields: [cycleId], references: [id])
+  reviewerId     String
+  reviewer       User            @relation("Reviewer", fields: [reviewerId], references: [id])
+  assigneeId     String?
+  assignee       User?           @relation("Assignee", fields: [assigneeId], references: [id])
+  reviewerType   String
+  status         String          @default("DRAFT")
+  overallScore   Float?
+  overallGrade   String?
+  submittedAt    DateTime?
+  approvedAt     DateTime?
+  acknowledgedAt DateTime?
+  version        Int             @default(1)
+  scores         ReviewScore[]
+  comments       ReviewComment[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  deletedAt      DateTime?
+
+  @@index([employeeId, cycleId, status])
+}
+
+model ReviewScore {
+  id         String         @id @default(cuid())
+  reviewId   String
+  review     Review         @relation(fields: [reviewId], references: [id])
+  criteriaId String
+  criteria   ReviewCriteria @relation(fields: [criteriaId], references: [id])
+  score      Float
+  comment    String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@unique([reviewId, criteriaId])
+}
+
+model Goal {
+  id          String      @id @default(cuid())
+  employeeId  String
+  employee    Employee    @relation(fields: [employeeId], references: [id])
+  cycleId     String
+  cycle       ReviewCycle @relation(fields: [cycleId], references: [id])
+  title       String
+  description String?
+  dueDate     DateTime
+  progress    Int         @default(0)
+  status      String      @default("NOT_STARTED")
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+}
+
+model ReviewComment {
+  id        String   @id @default(cuid())
+  reviewId  String
+  review    Review   @relation(fields: [reviewId], references: [id])
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  body      String
+  createdAt DateTime @default(now())
+}
+
+model KpiDefinition {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  unit      String?
+  createdAt DateTime   @default(now())
+  values    KpiValue[]
+}
+
+model KpiValue {
+  id           String        @id @default(cuid())
+  definitionId String
+  definition   KpiDefinition @relation(fields: [definitionId], references: [id])
+  employeeId   String
+  employee     Employee      @relation(fields: [employeeId], references: [id])
+  value        Float
+  recordedAt   DateTime      @default(now())
+}
+
+model GradingScale {
+  id        String @id @default(cuid())
+  label     String
+  minScore  Float
+  maxScore  Float
+  sortOrder Int    @default(0)
+}
+
+model Settings {
+  id           String   @id @default(cuid())
+  companyName  String   @default("Northstar Labs")
+  logoUrl      String?
+  primaryColor String   @default("#1E40AF")
+  accentColor  String   @default("#D97706")
+  updatedAt    DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id])
+  action    String
+  entity    String
+  entityId  String?
+  before    String?
+  after     String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId, createdAt])
+}
