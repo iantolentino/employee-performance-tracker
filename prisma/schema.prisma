@@ -24,6 +24,7 @@ model User {
   assignedReviews Review[]        @relation("Assignee")
   comments        ReviewComment[]
   sessions        Session[]
+  resetTokens     ResetToken[]
 }
 
 model Session {
@@ -33,6 +34,18 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model ResetToken {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([userId, expiresAt])
 }
@@ -135,6 +148,7 @@ model Review {
   version        Int             @default(1)
   scores         ReviewScore[]
   comments       ReviewComment[]
+  history        ReviewHistory[]
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   deletedAt      DateTime?
@@ -154,6 +168,22 @@ model ReviewScore {
   updatedAt  DateTime       @updatedAt
 
   @@unique([reviewId, criteriaId])
+}
+
+model ReviewHistory {
+  id           String   @id @default(cuid())
+  reviewId     String
+  review       Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  version      Int
+  status       String
+  overallScore Float?
+  overallGrade String?
+  snapshot     String
+  actorId      String?
+  createdAt    DateTime @default(now())
+
+  @@unique([reviewId, version])
+  @@index([reviewId, createdAt])
 }
 
 model Goal {

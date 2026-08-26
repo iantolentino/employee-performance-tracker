@@ -1,0 +1,15 @@
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { getSessionUser } from '@/lib/auth';
+import { audit } from '@/lib/audit';
+
+function parseCsv(input: string) {
+  const rows: string[][] = []; let row: string[] = []; let cell = ''; let quoted = false;
+  for (let index = 0; index < input.length; index += 1) { const char = input[index]; if (char === '"' && input[index + 1] === '"' && quoted) { cell += '"'; index += 1; } else if (char === '"') quoted = !quoted; else if (char === ',' && !quoted) { row.push(cell.trim()); cell = ''; } else if ((char === '\n' || char === '\r') && !quoted) { if (char === '\r' && input[index + 1] === '\n') index += 1; row.push(cell.trim()); if (row.some(Boolean)) rows.push(row); row = []; cell = ''; } else cell += char; }
+  if (quoted) throw new Error('CSV contains an unclosed quoted value.'); if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
+  if (rows.length < 2) throw new Error('CSV must include a header and at least one row.');
+  const headers = rows.shift()!.map((value) => value.toLowerCase()); const required = ['firstname', 'lastname', 'position', 'departmentid', 'hiredate']; if (required.some((header) => !headers.includes(header))) throw new Error(`CSV must include: ${required.join(', ')}.`);
+  return rows.map((cells, index) => { const row = Object.fromEntries(headers.map((header, cellIndex) => [header, cells[cellIndex] ?? ''])); if (!row.firstname || !row.lastname || !row.position || !row.departmentid || !row.hiredate) throw new Error(`Row ${index + 2} is missing a required value.`); const date = new Date(row.hiredate); if (Number.isNaN(date.getTime())) throw new Error(`Row ${index + 2} has an invalid hire date.`); return row; });
+}
+
+export async function POST(request: Request) { const user = await getSessionUser(); if (!user || user.role !== 'ADMIN') return NextResponse.json({ error: 'Admin access required.' }, { status: 403 }); try { const rows = parseCsv(await request.text()); const departments = await prisma.department.findMany({ where: { deletedAt: null } }); const departmentIds = new Set(departments.map((department) => department.id)); const created = await prisma.$transaction(async (tx) => { const result = []; for (const row of rows) { if (!departmentIds.has(row.departmentid)) throw new Error(`Unknown department id: ${row.departmentid}`); result.push(await tx.employee.create({ data: { firstName: row.firstname, lastName: row.lastname, position: row.position, departmentId: row.departmentid, hireDate: new Date(row.hiredate), status: row.status?.toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE', photoUrl: row.photourl || null } })); } return result; }); await audit(user.id, 'IMPORT', 'EMPLOYEE', undefined, undefined, { count: created.length }); return NextResponse.json({ count: created.length }); } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Unable to import CSV. No records were created.' }, { status: 400 }); } }

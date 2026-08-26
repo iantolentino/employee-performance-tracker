@@ -21,7 +21,9 @@ const people = [
 async function main() {
   await prisma.reviewScore.deleteMany();
   await prisma.session.deleteMany();
+  await prisma.resetToken.deleteMany();
   await prisma.reviewComment.deleteMany();
+  await prisma.reviewHistory.deleteMany();
   await prisma.review.deleteMany();
   await prisma.goal.deleteMany();
   await prisma.reviewCriteria.deleteMany();

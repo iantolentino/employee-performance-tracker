@@ -1,0 +1,2 @@
+-- Superseded by the complete baseline migration. Kept as a no-op so existing local
+-- migration directories remain valid without replaying schema changes.

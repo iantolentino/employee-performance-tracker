@@ -1,0 +1,5 @@
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { getSessionUser } from '@/lib/auth';
+import { audit } from '@/lib/audit';
+export async function POST(request: Request, { params }: { params: { id: string } }) { const user = await getSessionUser(); if (!user) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 }); const review = await prisma.review.findUnique({ where: { id: params.id }, include: { employee: true } }); if (!review || review.deletedAt) return NextResponse.json({ error: 'Review not found.' }, { status: 404 }); if (user.role !== 'ADMIN' && review.employee.userId !== user.id) return NextResponse.json({ error: 'You can only comment on your own review.' }, { status: 403 }); const body = String((await request.json().catch(() => ({}))).body ?? '').trim(); if (!body) return NextResponse.json({ error: 'Comment cannot be empty.' }, { status: 400 }); const comment = await prisma.reviewComment.create({ data: { reviewId: review.id, authorId: user.id, body } }); await audit(user.id, 'COMMENT', 'REVIEW', review.id, undefined, comment); return NextResponse.json(comment, { status: 201 }); }
