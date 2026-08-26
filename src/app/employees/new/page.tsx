@@ -1,3 +1,8 @@
-import Link from 'next/link';
 import { AppShell } from '@/components/app-shell';
-export default function NewEmployeePage() { return <AppShell><div className="page"><div className="page-heading"><div><div className="eyebrow">People directory / New record</div><h1 className="page-title">Add employee</h1><p className="page-description">Create a profile and place them in the right review rhythm.</p></div></div><section className="panel" style={{ maxWidth: 780 }}><div className="panel-header"><div><h2 className="panel-title">Employee details</h2><p className="panel-subtitle">Fields marked with * are required.</p></div></div><div className="panel-body"><form className="setting-form"><div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}><label>First name *<input placeholder="e.g. Aisha" required /></label><label>Last name *<input placeholder="e.g. Rahman" required /></label></div><div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}><label>Position *<input placeholder="e.g. Product Manager" required /></label><label>Department *<select><option>Product & Design</option><option>Engineering</option><option>Customer Success</option><option>Operations</option></select></label></div><div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}><label>Hire date *<input type="date" required /></label><label>Manager<select><option>Maya Chen</option><option>Leon Brooks</option><option>Nora Patel</option><option>Claire Davis</option></select></label></div><label>Work email *<input type="email" placeholder="name@northstar.test" required /></label><div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 6 }}><Link href="/employees" className="button button-secondary">Cancel</Link><button className="button button-primary" type="button">Save employee</button></div></form></div></section></div></AppShell>; }
+import { requireAdmin } from '@/lib/auth';
+import { NewEmployeeForm } from '@/components/new-employee-form';
+
+export default async function NewEmployeePage() {
+  await requireAdmin();
+  return <AppShell><NewEmployeeForm /></AppShell>;
+}

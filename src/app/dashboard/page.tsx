@@ -3,12 +3,14 @@ import { AppShell } from '@/components/app-shell';
 import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, ChartIcon, CheckIcon, ClipboardIcon, PeopleIcon, PlusIcon, TargetIcon } from '@/components/icons';
 import { activity, departmentSummary, employees, reviews } from '@/lib/demo-data';
 import { ScoreTrendChart } from '@/components/dashboard-charts';
+import { requireAdmin } from '@/lib/auth';
 
 function Metric({ label, value, note, tone, icon: Icon, negative }: { label: string; value: string; note: string; tone: string; icon: React.ComponentType<{ size?: number }>; negative?: boolean }) {
   return <article className="metric-card" style={{ '--metric-color': tone } as React.CSSProperties}><div className="metric-icon"><Icon size={19} /></div><div className="metric-label">{label}</div><div className="metric-value">{value}</div><div className={`metric-note ${negative ? 'negative' : ''}`}>{negative ? <ArrowDownIcon size={12} /> : <ArrowUpIcon size={12} />}{note}</div></article>;
 }
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  await requireAdmin();
   const submitted = reviews.filter((review) => review.status !== 'DRAFT').length;
   const approved = reviews.filter((review) => review.status === 'APPROVED').length;
   const atRisk = employees.filter((employee) => employee.trend < -4);

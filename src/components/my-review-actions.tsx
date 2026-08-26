@@ -1,0 +1,9 @@
+'use client';
+import { FormEvent, useState } from 'react';
+
+export function MyReviewActions({ reviewId, status, acknowledged }: { reviewId: string; status: string; acknowledged: boolean }) {
+  const [message, setMessage] = useState(''); const [body, setBody] = useState('');
+  async function action(name: string) { const response = await fetch(`/api/reviews/${reviewId}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: name }) }); const data = await response.json().catch(() => ({})); setMessage(response.ok ? 'Saved.' : data.error ?? 'Unable to save.'); }
+  async function comment(event: FormEvent) { event.preventDefault(); const response = await fetch(`/api/reviews/${reviewId}/comments`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ body }) }); const data = await response.json().catch(() => ({})); setMessage(response.ok ? 'Comment added.' : data.error ?? 'Unable to add comment.'); if (response.ok) setBody(''); }
+  return <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center' }}>{(status === 'DRAFT' || status === 'REVISION_REQUESTED') && <button className="button button-secondary" onClick={() => action('submit')}>Submit self-assessment</button>}{status === 'APPROVED' && !acknowledged && <button className="button button-secondary" onClick={() => action('acknowledge')}>Acknowledge</button>}<form onSubmit={comment} style={{ display: 'flex', gap: 5, flex: '1 1 260px' }}><input value={body} onChange={(event) => setBody(event.target.value)} placeholder="Add a comment or dispute" aria-label="Review comment" required /><button className="button button-quiet">Comment</button></form>{message && <span role="status" style={{ fontSize: 11, color: 'var(--ink-soft)' }}>{message}</span>}</div>;
+}
